@@ -77,7 +77,7 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A section label with its fold chevron, and its actions (bell, display menu) on the right. */
+/** A section label with its fold chevron, and its actions (Working, display menu) on the right. */
 export function SectionHeader({
   title,
   collapsed = false,

@@ -277,22 +277,7 @@ function createStyles(
     progressText: { ...meta, color: c.foregroundMuted },
     progressTrack: { height: 3, borderRadius: 2, backgroundColor: c.surface2, overflow: "hidden" },
     progressFill: { height: 3, borderRadius: 2, backgroundColor: p.dot.running },
-    chatIndent: { paddingLeft: 30 },
-    botRow: {
-      minHeight: rowHeight,
-      marginBottom: 2,
-      paddingVertical: 8,
-      paddingLeft: 8,
-      paddingRight: 12,
-      borderRadius: 8,
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 10,
-    },
-    botChevron: { width: 20, height: 20, borderRadius: 4, alignItems: "center", justifyContent: "center" },
-    botLeading: { position: "relative", width: 20, height: 20, flexShrink: 0 },
-    botName: { color: c.foreground, fontSize: f(14), lineHeight: 20, opacity: 0.86, flex: 1, minWidth: 0 },
-    bell: {
+    headerButton: {
       height: 28,
       paddingHorizontal: 8,
       borderRadius: 6,
@@ -300,7 +285,7 @@ function createStyles(
       alignItems: "center",
       gap: 6,
     },
-    bellBadge: {
+    count: {
       minWidth: 16,
       height: 16,
       paddingHorizontal: 4,
@@ -309,7 +294,7 @@ function createStyles(
       alignItems: "center",
       justifyContent: "center",
     },
-    bellBadgeText: { color: c.accentForeground, fontSize: f(11), fontWeight: "600", lineHeight: 16 },
+    countText: { color: c.accentForeground, fontSize: f(11), fontWeight: "600", lineHeight: 16 },
     emptyNote: { ...meta, color: p.extraMuted, paddingHorizontal: 8, paddingVertical: 12 },
 
     // workspace-hover-card.tsx

@@ -3,26 +3,23 @@
 A replica of Paseo's own **Default view** sidebar, built on the plugin API so it can be extended. It
 copies the default view's layout, sizes, colors, icons, hover and selected states:
 
-- A **Bots** section when the Fawzy plugin is installed: each bot with its chats underneath, its
-  progress and whether a chat needs you. A chat opens in Paseo like any other agent. Pressing a bot
-  folds its chats, like a project; the house button opens its home and + opens a new chat with
-  it. The + on the Bots header opens Fawzy's New bot page.
-- A **bell** with a count of what needs you. Pressing it lists only those chats and workspaces, most
-  urgent first; pressing it again brings everything back.
-- Beside the bell, a button that flips the workspaces between project and status grouping.
+- A **Working** button (a pulse line) with a count of the workspaces an agent is working in. Pressing it lists only those,
+  across all projects, latest first; pressing it again brings everything back.
+- Beside it, a button that flips the workspaces between project and status grouping.
 - A phone on a workspace's row while it has a running simulator or emulator, when the Devices
   plugin is installed.
-- A running chat or workspace shows a spinner and its current step with a progress bar ("2 of 4 ·
+- A running workspace shows a spinner and its current step with a progress bar ("2 of 4 ·
   Running the test suite"). Every agent the host opens, on any provider, is told to keep its task
   list current (Claude's tasks, Codex's plan, other agents' todos) or call the `report_progress`
   tool this plugin gives it with its whole plan, each step marked pending, in progress or done, so
-  the hover card lists what's next either way; Claude Code's task tools are switched on for it. A line an agent leaves
-  behind clears when its turn ends. Fawzy's bots can also use `set_status`.
-- Bots and Workspaces fold away from their headers.
-- One **Workspaces** section: pinned workspaces first, marked with a pin, then the projects. Its
-  sliders menu has grouping by project or status, sort, title source, the row items it can show
-  (branch, project, host, labels, diff stats or last activity), host, project and label filters,
-  and Show background.
+  the hover card lists what's next either way; Claude Code's task tools are switched on for it. A
+  line an agent leaves behind clears when its turn ends.
+- Workspaces fold away from their header, and so does each group in the status view, Pinned
+  included.
+- One **Workspaces** section: pinned workspaces first, marked with a pin (under a Pinned group
+  when grouped by status), then the projects. Its sliders menu has grouping by project or status,
+  sort, title source, the row items it can show (branch, project, host, labels, diff stats or last
+  activity), host, project and label filters, and Show background.
 - Project rows with their colored square, a chevron on hover, the status of a collapsed project, and
   **+** for a new workspace. Workspace rows with their status, title, last activity, and on hover
   archive and the workspace menu (copy path or branch, rename, pin, archive).

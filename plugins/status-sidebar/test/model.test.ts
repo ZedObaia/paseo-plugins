@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  agentAttention,
   aggregateStatus,
   archiveRisks,
-  chatTitle,
   checksUrl,
   allocateViewKeys,
   compactTimeAgo,
@@ -237,15 +235,6 @@ test("progress: the newest task list, or what the bot said about itself", () => 
   });
   assert.equal(statusFromMetadata({ text: "" }), null);
   assert.equal(statusFromMetadata(null), null);
-});
-
-test("attention: permission needs input, errors failed, finished turns are ready to review", () => {
-  assert.equal(agentAttention({ requiresAttention: true, attentionReason: "permission" }), "needs_input");
-  assert.equal(agentAttention({ requiresAttention: true, attentionReason: "error" }), "failed");
-  assert.equal(agentAttention({ requiresAttention: true, attentionReason: "finished" }), "attention");
-  assert.equal(agentAttention({ requiresAttention: false, attentionReason: "finished" }), null);
-  assert.equal(chatTitle("[fawzy] Morning digest"), "Morning digest");
-  assert.equal(chatTitle(null), "New chat");
 });
 
 test("the hover card's task list: all of a short one, else a window from just before the current task", () => {

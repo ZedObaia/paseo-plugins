@@ -23,7 +23,7 @@ export const preferences = defineSettings({
     projectFilters: z.array(z.string()).default([]),
     /** Label keys; "" is Unlabelled. */
     labelFilters: z.array(z.string()).default([]),
-    /** Project view keys, "status:<bucket>", "bot:<id>", and "section:bots" / "section:workspaces". */
+    /** Project view keys, "status:<bucket>", "status:pinned" and "section:workspaces". */
     collapsed: z.array(z.string()).default([]),
     /** Orders set by dragging, by list: "projects", "pinned", or a project view key for its workspaces. */
     orders: z.record(z.string(), z.array(z.string())).default({}),

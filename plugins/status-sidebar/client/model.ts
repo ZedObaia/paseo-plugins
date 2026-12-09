@@ -468,8 +468,6 @@ export function countChecks(
   return counts;
 }
 
-/** The label Fawzy puts on every bot chat: the bot's id. */
-export const BOT_LABEL = "paseo-bots.bot";
 /** Agent metadata a bot writes with its set_status tool. */
 export const BOT_STATUS_KEY = "fawzy.status";
 export { PROGRESS_KEY } from "../shared/progress";
@@ -545,24 +543,4 @@ export function countedProgress(said: Progress, steps: readonly TaskItem[]): Pro
     text: `${done} of ${steps.length} · ${said.text}`,
     fraction: said.fraction ?? done / steps.length,
   };
-}
-
-export type AttentionReason = "needs_input" | "failed" | "attention";
-
-/** Most urgent first, as the bell lists them. */
-export const ATTENTION_ORDER: readonly AttentionReason[] = ["needs_input", "failed", "attention"];
-
-/** A chat's attention in the workspace indicator's terms: a permission request needs input. */
-export function agentAttention(agent: {
-  readonly requiresAttention: boolean;
-  readonly attentionReason: "finished" | "error" | "permission" | null;
-}): AttentionReason | null {
-  if (!agent.requiresAttention) return null;
-  if (agent.attentionReason === "permission") return "needs_input";
-  return agent.attentionReason === "error" ? "failed" : "attention";
-}
-
-/** Older bot chats were titled "[Bot name] …"; under their bot they drop the prefix. */
-export function chatTitle(title: string | null): string {
-  return (title ?? "").replace(/^\[[^\]]*\]\s*/, "").trim() || "New chat";
 }

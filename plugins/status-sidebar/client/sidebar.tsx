@@ -1,7 +1,7 @@
 // A replica of Paseo's "Default view" sidebar (components/sidebar-workspace-list.tsx and
 // sidebar/sidebar-status-list.tsx at v0.17.1) built on the plugin API.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   getPaseoClient,
@@ -18,8 +18,6 @@ import {
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginProjectSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { preferences } from "../shared/preferences";
-import { AttentionList, Bell, useAttention } from "./attention";
-import { BotsSection, NewBotButton, useBots } from "./bots";
 import { useRunningDevices } from "./devices";
 import { useReorder } from "./drag";
 import { closeHoverCard } from "./hover-card";
@@ -63,6 +61,7 @@ import {
   type Sidebar,
 } from "./rows";
 import { UiContext, createUi, useInterfaceSize, useUi } from "./styles";
+import { WorkingButton, WorkingList, useWorking } from "./working";
 
 const DEFAULTS = preferences.schema.parse({});
 
@@ -277,11 +276,11 @@ function SidebarList({ view }: { view: PluginSidebarViewProps }) {
       update((current) => ({ ...current, collapsed: toggle(current.collapsed, key) })),
   };
 
-  const { bots, chats } = useBots();
-  const attention = useAttention(scope);
-  const [bellOn, setBellOn] = useState(false);
-  const bell = <Bell on={bellOn} count={attention.count} onPress={() => setBellOn((on) => !on)} />;
-  const botsCollapsed = prefs.collapsed.includes("section:bots");
+  const working = useWorking(scope, prefs.showBackground);
+  const [workingOn, setWorkingOn] = useState(false);
+  const workingButton = (
+    <WorkingButton on={workingOn} count={working.length} onPress={() => setWorkingOn((on) => !on)} />
+  );
   const workspacesCollapsed = prefs.collapsed.includes("section:workspaces");
   const workspacesHeader =
     pinned.length || status || shown.length || hostFilters.length || projectFilters.length || filterEmpty;
@@ -295,39 +294,21 @@ function SidebarList({ view }: { view: PluginSidebarViewProps }) {
         onScroll={closeHoverCard}
         scrollEventThrottle={100}
       >
-        {bellOn ? (
+        {workingOn ? (
           <>
-            <SectionHeader title="Needs attention">{bell}</SectionHeader>
-            <AttentionList attention={attention} bots={bots} />
+            <SectionHeader title="Working">{workingButton}</SectionHeader>
+            <WorkingList refs={working} />
           </>
         ) : (
           <>
-            {bots.length ? (
-              <>
-                <SectionHeader
-                  title="Bots"
-                  collapsed={botsCollapsed}
-                  onToggle={() => sidebar.toggleCollapsed("section:bots")}
-                >
-                  <NewBotButton bots={bots} />
-                  <GroupingToggle />
-                  {bell}
-                </SectionHeader>
-                {botsCollapsed ? null : <BotsSection bots={bots} chats={chats} />}
-              </>
-            ) : null}
             {workspacesHeader ? (
               <SectionHeader
                 title="Workspaces"
                 collapsed={workspacesCollapsed}
                 onToggle={() => sidebar.toggleCollapsed("section:workspaces")}
               >
-                {bots.length ? null : (
-                  <>
-                    <GroupingToggle />
-                    {bell}
-                  </>
-                )}
+                <GroupingToggle />
+                {workingButton}
                 <DisplayMenu
                   hosts={hosts}
                   projects={projects}
@@ -340,12 +321,17 @@ function SidebarList({ view }: { view: PluginSidebarViewProps }) {
             ) : null}
             {workspacesCollapsed ? null : (
               <>
-                {/* Pinned workspaces lead the section, where Paseo gives them a "Pinned" section of their own. */}
-                {pinned.length ? (
+                {/* Pinned workspaces lead the section. By project they sit under no heading, as one
+                    block with the projects; by status they fold like the status groups. */}
+                {!pinned.length ? null : status ? (
+                  <FoldGroup id="status:pinned" label="Pinned" icon="Pin">
+                    <GroupRows refs={pinned} limit={20} withProject indented order="pinned" />
+                  </FoldGroup>
+                ) : (
                   <View style={s.blockExpanded}>
                     <GroupRows refs={pinned} limit={20} withProject order="pinned" />
                   </View>
-                ) : null}
+                )}
                 {filterEmpty ? (
                   <FilterEmpty />
                 ) : status ? (
@@ -446,6 +432,7 @@ const STATUS_ICONS: Record<Bucket, string> = {
 };
 
 function StatusGroups() {
+  const { c, p } = useUi();
   const { scope, visible } = useSidebar();
   const groups = useWorkspaces({
     hosts: scope,
@@ -455,39 +442,62 @@ function StatusGroups() {
   });
   return STATUS_ORDER.map((bucket) => {
     const group = groups.find((entry) => entry.key === bucket);
-    return group ? <StatusGroup key={bucket} bucket={bucket} refs={group.items} /> : null;
+    return group ? (
+      <FoldGroup
+        key={bucket}
+        id={`status:${bucket}`}
+        label={STATUS_LABELS[bucket]}
+        icon={STATUS_ICONS[bucket]}
+        color={bucket === "done" ? c.foregroundMuted : p.dot[bucket]}
+      >
+        <GroupRows refs={group.items} limit={7} keep={() => bucket !== "done"} withProject indented />
+      </FoldGroup>
+    ) : null;
   });
 }
 
-function StatusGroup({ bucket, refs }: { bucket: Bucket; refs: readonly WorkspaceRef[] }) {
-  const { s, c, p, iconSm } = useUi();
+/** A status view group: its icon turns into a fold chevron on hover, and a press folds it. */
+function FoldGroup({
+  id,
+  label,
+  icon,
+  color,
+  children,
+}: {
+  /** Its key in prefs.collapsed. */
+  id: string;
+  label: string;
+  icon: string;
+  color?: string;
+  children: ReactNode;
+}) {
+  const { s, c, iconSm } = useUi();
   const { prefs, toggleCollapsed } = useSidebar();
   const [hovered, setHovered] = useState(false);
-  const key = `status:${bucket}`;
-  const collapsed = prefs.collapsed.includes(key);
-  const icon = hovered ? (collapsed ? "ChevronRight" : "ChevronDown") : STATUS_ICONS[bucket];
-  const color = hovered || bucket === "done" ? c.foregroundMuted : p.dot[bucket];
+  const collapsed = prefs.collapsed.includes(id);
   return (
     <View style={collapsed ? undefined : s.blockExpanded}>
       <View onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${STATUS_LABELS[bucket]} group`}
+          accessibilityLabel={`${label} group`}
           accessibilityState={{ expanded: !collapsed }}
-          onPress={() => toggleCollapsed(key)}
+          onPress={() => toggleCollapsed(id)}
           style={({ pressed }) => [s.groupRow, hovered && s.hover, pressed && s.pressed]}
         >
           <View style={s.iconSlot}>
-            <Icon name={icon} size={iconSm} color={color} />
+            <Icon
+              name={hovered ? (collapsed ? "ChevronRight" : "ChevronDown") : icon}
+              size={iconSm}
+              color={hovered ? c.foregroundMuted : (color ?? c.foregroundMuted)}
+            />
           </View>
           <Text numberOfLines={1} style={s.mutedLabel}>
-            {STATUS_LABELS[bucket]}
+            {label}
           </Text>
         </Pressable>
       </View>
-      {collapsed ? null : (
-        <GroupRows refs={refs} limit={7} keep={() => bucket !== "done"} withProject indented />
-      )}
+      {collapsed ? null : children}
     </View>
   );
 }
@@ -535,8 +545,7 @@ const ROW_ITEMS = [
   ["labels", "Labels", "Tag"],
 ] as const;
 
-/** The sliders button and its pages (sidebar/display-preferences/menu.tsx). */
-/** Beside the bell: one press flips the workspaces between project and status grouping. */
+/** Beside the Working button: one press flips the workspaces between project and status grouping. */
 function GroupingToggle() {
   const { s, c } = useUi();
   const { prefs, update } = useSidebar();
@@ -547,7 +556,7 @@ function GroupingToggle() {
       accessibilityRole="button"
       accessibilityLabel={`Group workspaces by ${next}`}
       onPress={() => update((current) => ({ ...current, grouping: next }))}
-      style={(state: PressState) => [s.bell, state.hovered && s.hover]}
+      style={(state: PressState) => [s.headerButton, state.hovered && s.hover]}
     >
       {(state: PressState) => (
         <Icon
@@ -560,6 +569,7 @@ function GroupingToggle() {
   );
 }
 
+/** The sliders button and its pages (sidebar/display-preferences/menu.tsx). */
 function DisplayMenu({
   hosts,
   projects,
