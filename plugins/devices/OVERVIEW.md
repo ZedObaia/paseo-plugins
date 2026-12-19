@@ -61,11 +61,13 @@ and copies made for it are turned off; a simulator copy keeps its data until you
 ## Security, data and installs
 
 Emulators started here run headless, with their control port bound to localhost and protected by a
-token. The iOS live view runs serve-sim in a helper process that listens only on a Unix socket in a
-folder only your user can open. It has no network port, so web pages and other machines can't reach
-it. The helper stops about 30 seconds after the last panel showing a simulator closes, and when the
-plugin stops. Agents reach the plugin's picker through a small helper over another such Unix socket:
-it lists the host's simulators and emulators, switches the agent's workspace between its own
+token. For the standard iOS viewer, serve-sim listens on a Unix socket in a folder only your user
+can open. The local desktop viewer starts a separate helper on a random loopback port per panel.
+A public probe returns a nonce. The private page and input socket require a separate random
+session URL. The socket checks the origin and host. The helper exits 20 seconds after the last
+viewer disconnects, when its workspace loses the device, or when the plugin stops.
+Agents reach the plugin's picker through a separate Unix socket.
+It lists the host's simulators and emulators, switches the agent's workspace between its own
 devices, and gives a free simulator or emulator to it, nothing else. Each workspace's agent-device
 command refuses to run while agent tools are off or the workspace has no device. Device settings run
 simctl and adb with arguments the plugin checks; links and app names reach the device's shell only
@@ -84,4 +86,16 @@ the screen's layout, one is a keyboard for typing). This only happens once you t
 on; turning them off doesn't remove helpers already installed. Nothing is downloaded while the
 plugin runs.
 
-The picture is a stream of still frames, several per second, not video.
+## Local iOS streaming
+
+When viewing one iOS simulator on the same Mac, the panel uses a loopback-only H.264 stream
+with JPEG fallback. It checks a random probe before sending the session URL. Keep that URL private.
+The grid, Android devices, mobile clients and remote connections use the original still-frame viewer.
+
+Drag to send continuous touch input. The camera saves a PNG of the preview and the record button
+saves a WebM video when stopped. When Device Hub is active, More offers input repair. Confirming
+restarts SpringBoard and closes apps on that simulator.
+
+On iPhone Duo, use the three pose buttons or the 0–180° slider. The number indicates the requested
+angle. Cover and Inner follow SpringBoard display changes. The cube switches between flat and 3D
+views. The 3D renderer uses the V68 model installed with Xcode locally.

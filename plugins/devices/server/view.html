@@ -1,0 +1,1029 @@
+<!doctype html><meta charset="utf-8" /><title>Sim Live</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: #101316;
+    color: #cdd5de;
+    font: 13px system-ui;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  canvas {
+    touch-action: none;
+    cursor: crosshair;
+    outline: none;
+    border-radius: 4px;
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    justify-content: center;
+  }
+  button {
+    color: #cae5ff;
+    background: #262e38;
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  :root {
+    color-scheme: dark;
+    accent-color: #91caff;
+  }
+  body {
+    user-select: none;
+    background: radial-gradient(ellipse at center, #1d2229, #101316 80%);
+  }
+  main {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #shell {
+    position: relative;
+    isolation: isolate;
+    line-height: 0;
+  }
+  canvas {
+    display: block;
+    cursor: pointer;
+  }
+  .framed #shell {
+    padding: var(--rim);
+    border-radius: calc(var(--r) + var(--rim));
+    background: linear-gradient(
+      112deg,
+      #eeeae3,
+      #686967 12%,
+      #adafaa 27%,
+      #454746 40%,
+      #888b89 68%,
+      #eeeeeb 84%,
+      #616563
+    );
+    box-shadow:
+      inset 0 0 1px 1px #ffffff50,
+      0 0 0 1px #000b,
+      0 4px 10px #0007;
+  }
+  .framed #shell:before {
+    content: "";
+    position: absolute;
+    inset: var(--edge);
+    background: #060607;
+    border-radius: calc(var(--r) + var(--rim) - var(--edge));
+    box-shadow: 0 0 0 1px #0008;
+    z-index: -1;
+  }
+  .framed canvas {
+    border-radius: var(--r);
+  }
+  .rail {
+    position: absolute;
+    background: linear-gradient(90deg, #444, #b6b7b3, #666);
+    padding: 0;
+    width: 3px;
+    left: -3px;
+    border-radius: 2px 0 0 2px;
+    top: 24%;
+    height: 7%;
+  }
+  .rail:after {
+    content: "";
+    position: absolute;
+    inset: -1px -3px -1px -7px;
+  }
+  .rail:hover,
+  .rail:active {
+    background: #96caff;
+  }
+  .rail.down {
+    top: 33%;
+  }
+  .rail.lock {
+    left: auto;
+    right: -3px;
+    top: 30%;
+    height: 11%;
+    border-radius: 0 2px 2px 0;
+  }
+  .rail.lock:after {
+    inset: -1px -7px -1px -3px;
+  }
+  .wide .rail {
+    height: 3px;
+    top: -3px;
+    left: auto;
+    right: 24%;
+    width: 7%;
+    border-radius: 2px;
+  }
+  .wide .rail.down {
+    right: 33%;
+  }
+  .wide .rail.lock {
+    top: auto;
+    bottom: -3px;
+    right: 30%;
+    width: 11%;
+  }
+  .wide .rail:after {
+    inset: -6px 0;
+  }
+  body:not(.framed) .rail {
+    display: none;
+  }
+
+  body {
+    background: #242322;
+    color: #eee;
+  }
+  /* The hinge side is straight. Rotate the physical edge with the display. */
+  .framed.cover #shell,
+  .framed.cover #shell:before,
+  .framed.cover canvas {
+    border-top-left-radius: var(--tl, var(--radius));
+    border-top-right-radius: var(--tr, var(--radius));
+    border-bottom-right-radius: var(--br, var(--radius));
+    border-bottom-left-radius: var(--bl, var(--radius));
+  }
+  .cover #shell {
+    --radius: calc(var(--r) + var(--rim));
+  }
+  .cover #shell:before {
+    --radius: calc(var(--r) + var(--rim) - var(--edge));
+  }
+  .cover canvas {
+    --radius: var(--r);
+  }
+  .cover[data-edge="0"] {
+    --tl: 0px;
+    --bl: 0px;
+  }
+  .cover[data-edge="1"] {
+    --tl: 0px;
+    --tr: 0px;
+  }
+  .cover[data-edge="2"] {
+    --tr: 0px;
+    --br: 0px;
+  }
+  .cover[data-edge="3"] {
+    --br: 0px;
+    --bl: 0px;
+  }
+  .duo .rail {
+    transform: translate(-50%, -50%);
+    border-radius: 3px;
+    right: auto;
+    bottom: auto;
+  }
+  .duo .rail:after {
+    inset: -6px -3px;
+  }
+  .duo .rail.horizontal {
+    background: linear-gradient(#666, #b6b7b3, #444);
+  }
+  .duo .rail:hover {
+    background: #96caff;
+  }
+  body.model #shell {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  body.model #shell:before,
+  .model .rail,
+  [hidden] {
+    display: none !important;
+  }
+  body.model canvas {
+    border-radius: 0;
+  }
+  #duo,
+  footer {
+    max-width: 480px;
+    align-self: center;
+    flex: none;
+    width: 100%;
+  }
+  footer,
+  .group,
+  .angle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  footer {
+    flex-wrap: wrap;
+    padding: 6px 4px 10px;
+    gap: 7px;
+  }
+  .group {
+    background: linear-gradient(#474543, #3f3e3d);
+    border-radius: 40px;
+    padding: 3px;
+    box-shadow:
+      inset 0 1px 1px #ffffff42,
+      inset 0 -1px 1px #ffffff15,
+      0 1px 3px #0005;
+  }
+  .group button {
+    padding: 0;
+    display: grid;
+    place-items: center;
+    width: clamp(28px, 10vw, 36px);
+    height: 32px;
+    border-radius: 40px;
+    background: transparent;
+    color: #fafafa;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .group button:hover {
+    background: #ffffff1a;
+  }
+  .group button[aria-pressed="true"] {
+    color: #48a2ff;
+  }
+  #record[aria-pressed="true"] {
+    color: #ff6966;
+  }
+  .group svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .sep {
+    height: 19px;
+    width: 1px;
+    background: #ffffff35;
+    margin: 0 2px;
+  }
+  #problem {
+    color: #ffba92;
+    text-align: center;
+    font-size: 12px;
+  }
+  .angle {
+    padding: 6px 14px;
+    gap: 9px;
+    color: #c5c4c2;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  #degrees {
+    width: 4ch;
+  }
+  #hinge {
+    flex: 1;
+    min-width: 40px;
+    cursor: ew-resize;
+  }
+  #status {
+    font-size: 10px;
+    color: #aba9a6;
+    text-align: center;
+    min-height: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  #retry {
+    align-self: center;
+  }
+</style>
+<main>
+  <div id="shell">
+    <button class="rail" data-button="louder" aria-label="Volume up" title="Volume up"></button>
+    <button class="rail down" data-button="quieter" aria-label="Volume down" title="Volume down"></button>
+    <button class="rail lock" data-button="lock" aria-label="Lock or wake" title="Lock or wake"></button>
+    <canvas tabindex="0" aria-label="Simulator"></canvas>
+  </div>
+</main>
+<section id="duo" hidden aria-label="iPhone Duo hinge">
+  <div class="angle">
+    <span id="panel">Duo</span
+    ><input
+      id="hinge"
+      type="range"
+      min="0"
+      max="180"
+      step="1"
+      list="stops"
+      aria-label="Hinge angle"
+    /><datalist id="stops">
+      <option value="0"></option>
+      <option value="80" label="Tent"></option>
+      <option value="100" label="Table"></option>
+      <option value="130" label="Book"></option>
+      <option value="180"></option></datalist
+    ><output id="degrees" for="hinge">—</output>
+  </div>
+</section>
+<div id="problem" role="status"></div>
+<div id="status">Connecting…</div>
+<button id="retry" hidden>Retry</button>
+<footer>
+  <div class="group">
+    <button id="home" aria-label="Home" title="Home · Double-click for App Switcher">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect fill="currentColor" stroke="none" x="2" y="2" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="2" y="9.5" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="2" y="17" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="9.5" y="2" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="9.5" y="9.5" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="9.5" y="17" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="17" y="2" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="17" y="9.5" width="5" height="5" rx="1.25" />
+        <rect fill="currentColor" stroke="none" x="17" y="17" width="5" height="5" rx="1.25" />
+      </svg></button
+    ><button id="shot" aria-label="Save screenshot" title="Save screenshot">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3" />
+        <path d="M6 10h2l2-2h4l2 2h2v7H6Z" />
+        <circle cx="12" cy="13" r="2" />
+      </svg></button
+    ><button id="record" aria-label="Record video" title="Record video" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <circle cx="12" cy="12" r="4" fill="currentColor" />
+      </svg></button
+    ><button id="frame" aria-label="Toggle frame" title="Toggle frame" aria-pressed="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="4" />
+        <path d="M10 5h4m-4 14h4" />
+      </svg>
+    </button>
+  </div>
+  <div class="group" id="foldBar" hidden>
+    <button id="turn" aria-label="Rotate preview 90°" title="Rotate preview 90°">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+        <path d="M2 9V6a4 4 0 0 1 4-4h3M7 0l2 2-2 2m15 11v3a4 4 0 0 1-4 4h-3m2-2-2 2 2 2" />
+      </svg></button
+    ><i class="sep"></i
+    ><button id="closed" aria-label="Closed · 0°" title="Closed · 0°" data-angle="0">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M6 9v5m10 2h2" />
+      </svg></button
+    ><button id="half" aria-label="Partially open · 100°" title="Partially open · 100°" data-angle="100">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M5 2h14q2 0 1.5 2L19 12l1.5 8Q21 22 19 22H5q-2 0-1.5-2L5 12 3.5 4Q3 2 5 2Z" />
+        <path d="M5 12h14" opacity=".45" />
+      </svg></button
+    ><button id="open" aria-label="Open · 180°" title="Open · 180°" data-angle="180">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="4" y="2" width="16" height="20" rx="3" />
+        <path d="M7 9v6" />
+      </svg></button
+    ><button id="model" aria-label="Toggle 3D view" title="Toggle 3D view" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10" />
+      </svg>
+    </button>
+  </div>
+</footer>
+<script>
+  const wide = location.hash.includes("wide");
+  const canvas = document.querySelector("canvas"),
+    box = document.querySelector("main"),
+    ctx = canvas.getContext("2d", { alpha: true });
+  const statusLine = document.querySelector("#status");
+  const avc = typeof VideoDecoder !== "undefined" && !location.hash.includes("jpeg");
+  const socket = new WebSocket("ws://" + location.host + location.pathname + (avc ? "" : "?jpeg"));
+  socket.binaryType = "arraybuffer";
+  function report(state) {
+    parent.postMessage({ stream: "devices-live", state }, "*");
+  }
+  function fallback() {
+    location.replace(location.pathname + (wide ? "#wide-jpeg" : "#jpeg"));
+    location.reload();
+  }
+  if (avc)
+    setTimeout(() => {
+      if (!ready) fallback();
+    }, 4000);
+  let projection = null,
+    wantModel = false,
+    manual = false,
+    latestAngle,
+    camera = 0,
+    warmed = false,
+    modelTimeout;
+  const cube = document.querySelector("#model");
+  function toggleModel(value) {
+    if (wantModel === value) return;
+    // The inner panel's native x axis runs down the unrotated model.
+    if (value) camera = (turns + (activeScreen === "inner" ? 3 : 0)) % 4;
+    wantModel = value;
+    cube.setAttribute("aria-pressed", String(value));
+    send("model", value, camera);
+    clearTimeout(modelTimeout);
+    if (value && !projection) {
+      problem.textContent = "Loading 3D…";
+      modelTimeout = setTimeout(() => {
+        if (!projection) failedModel();
+      }, 18000);
+    }
+    if (!value) {
+      end();
+      projection = null;
+      modelBitmap?.close();
+      modelBitmap = pendingModel = undefined;
+      problem.textContent = "";
+      document.body.classList.remove("model");
+      fit();
+    }
+  }
+  function failedModel() {
+    manual = true;
+    toggleModel(false);
+    problem.textContent = "3D unavailable · showing live screen";
+  }
+  cube.onclick = () => {
+    manual = true;
+    toggleModel(!wantModel);
+  };
+  const shell = document.querySelector("#shell"),
+    frameButton = document.querySelector("#frame");
+  const duo = document.querySelector("#duo"),
+    hinge = document.querySelector("#hinge"),
+    degrees = document.querySelector("#degrees"),
+    panelLabel = document.querySelector("#panel"),
+    problem = document.querySelector("#problem");
+  const poses = [...document.querySelectorAll("[data-angle]")];
+  document.body.classList.add("framed");
+  document.body.classList.toggle("wide", wide);
+  let modelBitmap, pendingModel;
+  function fit() {
+    if (modelBitmap) {
+      const { width, height } = modelBitmap;
+      const scale = Math.min(box.clientWidth / width, box.clientHeight / height);
+      if (!scale) return;
+      // Downsample the settled render once at physical display resolution.
+      // Keep the original bitmap for resizes and avoid upscaling the preview twice.
+      const ratio = window.devicePixelRatio || 1;
+      const pixels = Math.min(1, scale * ratio);
+      const w = Math.max(1, Math.round(width * pixels));
+      const h = Math.max(1, Math.round(height * pixels));
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      canvas.style.width = Math.round(width * scale * ratio) / ratio + "px";
+      canvas.style.height = Math.round(height * scale * ratio) / ratio + "px";
+      ctx.resetTransform();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(modelBitmap, 0, 0, w, h);
+      return;
+    }
+    const framed = !projection && document.body.classList.contains("framed");
+    const space = framed ? 22 : 0;
+    const minSide = Math.min(canvas.width, canvas.height);
+    const scale = Math.max(
+      0,
+      Math.min(
+        (box.clientWidth - space) / (canvas.width + (framed ? 0.06 : 0) * minSide),
+        (box.clientHeight - space) / (canvas.height + (framed ? 0.06 : 0) * minSide),
+      ),
+    );
+    const short = minSide * scale;
+    shell.style.setProperty("--rim", short * 0.03 + "px");
+    shell.style.setProperty("--edge", short * 0.009 + "px");
+    shell.style.setProperty("--r", short * (duo.hidden ? 0.139 : 0.085) + "px");
+    canvas.style.width = canvas.width * scale + "px";
+    canvas.style.height = canvas.height * scale + "px";
+  }
+  frameButton.onclick = () => {
+    if (wantModel) {
+      manual = true;
+      toggleModel(false);
+      return;
+    }
+    frameButton.setAttribute("aria-pressed", String(document.body.classList.toggle("framed")));
+    fit();
+    canvas.focus();
+  };
+  new ResizeObserver(fit).observe(box);
+  window.addEventListener("resize", fit);
+  let pending,
+    painting = false,
+    count = 0,
+    ready = false;
+  async function paint() {
+    painting = true;
+    try {
+      while (pending) {
+        const data = pending;
+        pending = null;
+        const frame = await createImageBitmap(data);
+        draw(frame, frame.width, frame.height);
+      }
+    } finally {
+      painting = false;
+    }
+  }
+  let rotation = {},
+    activeScreen = "cover",
+    turns = wide ? 1 : 0;
+  const offsets = { cover: 0, inner: 0 };
+  document.querySelector("#turn").onclick = () => {
+    offsets[activeScreen] = (offsets[activeScreen] + 1) % 4;
+    if (wantModel) {
+      camera = (camera + 1) % 4;
+      send("model", true, camera);
+    }
+    canvas.focus();
+  };
+  let lastGeometry = "";
+  function bezel(panel, orientation) {
+    const edge = (orientation + (panel === "inner" ? 3 : 0)) % 4;
+    if (lastGeometry === panel + edge) return;
+    lastGeometry = panel + edge;
+    const cover = panel === "cover";
+    document.body.classList.add("duo");
+    document.body.classList.toggle("cover", cover);
+    document.body.dataset.edge = String(edge);
+    // Centers relative to the projected V68 display bounds at 0° and 180°.
+    for (const button of document.querySelectorAll("[data-button]")) {
+      const lock = button.dataset.button === "lock",
+        up = button.dataset.button === "louder";
+      let x = lock ? 1 : cover ? (up ? 0.693 : 0.521) : up ? 0.854 : 0.769,
+        y = lock ? 0.359 : 0;
+      for (let i = 0; i < edge; i++) [x, y] = [1 - y, x];
+      const horizontal = y === 0 || y === 1;
+      const len = lock ? 10 : cover ? 13 : 6.5;
+      button.classList.toggle("horizontal", horizontal);
+      Object.assign(button.style, {
+        left: x === 0 ? "-1px" : x === 1 ? "calc(100% + 1px)" : x * 100 + "%",
+        top: y === 0 ? "-1px" : y === 1 ? "calc(100% + 1px)" : y * 100 + "%",
+        width: horizontal ? len + "%" : "3px",
+        height: horizontal ? "3px" : len + "%",
+      });
+    }
+  }
+  function draw(frame, w, h) {
+    if (!duo.hidden) {
+      activeScreen = Math.min(w, h) > 1700 ? "inner" : "cover";
+      const next = ((rotation[activeScreen] ?? 0) + offsets[activeScreen]) % 4;
+      if (next !== turns) {
+        end();
+        turns = next;
+      }
+      if (!wantModel) {
+        document.body.classList.toggle("wide", !!(turns % 2));
+        bezel(activeScreen, turns);
+      }
+    }
+    // Keep the last flat frame until the first matching 3D frame is available.
+    if (wantModel && ready && !projection) {
+      frame.close();
+      return;
+    }
+    if (projection) {
+      frame.close();
+      return;
+    }
+    if (turns % 2) [w, h] = [h, w];
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      fit();
+    }
+    if (turns === 1) ctx.setTransform(0, 1, -1, 0, w, 0);
+    else if (turns === 2) ctx.setTransform(-1, 0, 0, -1, w, h);
+    else if (turns === 3) ctx.setTransform(0, -1, 1, 0, 0, h);
+    else ctx.resetTransform();
+    ctx.drawImage(frame, 0, 0);
+    frame.close();
+    count++;
+    if (!ready) {
+      ready = true;
+      report("ready");
+      statusLine.textContent = "Live";
+      canvas.focus();
+    }
+  }
+  const decoder = avc
+    ? new VideoDecoder({
+        output: (frame) => draw(frame, frame.displayWidth, frame.displayHeight),
+        error: fallback,
+      })
+    : null;
+  socket.onmessage = ({ data }) => {
+    if (data === "touch") {
+      canvas.animate(
+        [
+          { outline: "2px solid #6de6bf", outlineOffset: "-3px" },
+          { outline: "2px solid transparent", outlineOffset: "-3px" },
+        ],
+        350,
+      );
+      return;
+    }
+    if (typeof data === "string") {
+      const info = JSON.parse(data);
+      if (info.modelFailed) {
+        failedModel();
+        return;
+      }
+      if (info.error) {
+        problem.textContent = info.error;
+        return;
+      }
+      if (info.duo) {
+        rotation = info.rotation ?? rotation;
+        duo.hidden = false;
+        if (!warmed) {
+          warmed = true;
+          send("warm");
+        }
+        document.querySelector("#foldBar").hidden = false;
+        if (info.angle != null && info.angle !== latestAngle) {
+          latestAngle = info.angle;
+          if (!manual && !dragging) toggleModel(info.angle > 0 && info.angle < 180);
+        }
+        fit();
+        if (info.primary) panelLabel.textContent = info.primary === "cover" ? "Cover" : "Inner";
+        if (info.angle != null && !dragging) {
+          hinge.value = info.angle;
+          degrees.textContent = info.angle + "°";
+          for (const btn of poses)
+            btn.setAttribute(
+              "aria-pressed",
+              String(
+                btn.id === "half"
+                  ? info.angle > 0 && info.angle < 180
+                  : Number(btn.dataset.angle) === info.angle,
+              ),
+            );
+        }
+      }
+      return;
+    }
+    if (new Uint8Array(data)[0] === 254) {
+      if (wantModel) void renderModel(data);
+      return;
+    }
+    if (!avc) {
+      pending = new Blob([data], { type: "image/jpeg" });
+      if (!painting) void paint();
+      return;
+    }
+    try {
+      const tag = new Uint8Array(data)[4],
+        payload = new Uint8Array(data, 5);
+      if (tag === 1) {
+        const codec =
+          "avc1." + Array.from(payload.slice(1, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+        decoder.configure({
+          codec,
+          description: payload,
+          optimizeForLatency: true,
+        });
+      } else if (tag === 2 || tag === 3) {
+        decoder.decode(
+          new EncodedVideoChunk({
+            type: tag === 2 ? "key" : "delta",
+            timestamp: Math.round(performance.now() * 1000),
+            data: payload,
+          }),
+        );
+      }
+    } catch {
+      fallback();
+    }
+  };
+  setInterval(() => {
+    if (ready)
+      statusLine.textContent =
+        (projection ? "3D" : avc ? "H.264" : "JPEG") + " · " + (count ? count + " fps" : "Live");
+    count = 0;
+  }, 1000);
+  socket.onclose = () => {
+    if (ready) report("closed");
+    ready = false;
+    statusLine.textContent = "Disconnected · reopen Sim Live";
+    retry.hidden = false;
+  };
+  retry.onclick = () => location.reload();
+  const send = (...args) => {
+    if (socket.readyState === 1) socket.send(JSON.stringify(args));
+  };
+  for (const btn of document.querySelectorAll("[data-button]"))
+    btn.onclick = () => {
+      send("button", btn.dataset.button);
+      canvas.focus();
+    };
+  let dragging = false,
+    scheduled;
+  function setHinge(angle) {
+    problem.textContent = "";
+    send("hinge", angle);
+  }
+  for (const btn of poses)
+    btn.onclick = () => {
+      dragging = false;
+      clearTimeout(scheduled);
+      scheduled = null;
+      manual = false;
+      latestAngle = undefined;
+      if (btn.id === "half" || wantModel) {
+        manual = true;
+        toggleModel(true);
+      }
+      setHinge(Number(btn.dataset.angle));
+    };
+  hinge.oninput = () => {
+    // Slider motion stays in one continuous view, even at 0 and 180 degrees.
+    manual = true;
+    toggleModel(true);
+    dragging = true;
+    degrees.textContent = hinge.value + "°";
+    if (!scheduled)
+      scheduled = setTimeout(() => {
+        scheduled = null;
+        setHinge(Number(hinge.value));
+      }, 90);
+  };
+  hinge.onchange = () => {
+    dragging = false;
+    clearTimeout(scheduled);
+    scheduled = null;
+    setHinge(Number(hinge.value));
+  };
+  home.onclick = () => {
+    send("home");
+    canvas.focus();
+  };
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  function unrotate(x, y, unit) {
+    if (turns === 1) return [y, unit - x];
+    if (turns === 2) return [unit - x, unit - y];
+    if (turns === 3) return [unit - y, x];
+    return [x, y];
+  }
+  function at(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = clamp((e.clientX - r.left) / r.width),
+      y = clamp((e.clientY - r.top) / r.height);
+    return projection ? hit(projection, x, y) : unrotate(x, y, 1);
+  }
+  // Invert the perspective transform of each display plane, then map its UV
+  // rectangle into the original simulator framebuffer.
+  function hit(projection, x, y) {
+    for (const [a, b, c, d, uv] of projection) {
+      const cross = (p, q) => p[0] * q[1] - p[1] * q[0];
+      const minus = (p, q) => [p[0] - q[0], p[1] - q[1]];
+      const bc = minus(b, c),
+        dc = minus(d, c),
+        z = minus(minus(a, b), dc);
+      const det = cross(bc, dc);
+      if (Math.abs(det) < 1e-8) continue;
+      const g = cross(z, dc) / det,
+        h = cross(bc, z) / det;
+      const p = [x, y],
+        right = minus(p, a);
+      const u = minus(b, a).map((v, i) => v + g * (b[i] - p[i]));
+      const v = minus(d, a).map((n, i) => n + h * (d[i] - p[i]));
+      const den = cross(u, v);
+      if (Math.abs(den) < 1e-8) continue;
+      const s = cross(right, v) / den,
+        t = cross(u, right) / den;
+      if (s >= -0.004 && s <= 1.004 && t >= -0.004 && t <= 1.004)
+        return [uv[0] + uv[2] * clamp(s), uv[1] + uv[3] * clamp(t)];
+    }
+    return null;
+  }
+  let hardware = [];
+  let decodingModel = false;
+  async function renderModel(data) {
+    if (decodingModel) {
+      pendingModel = data;
+      return;
+    }
+    decodingModel = true;
+    try {
+      const n = new DataView(data).getUint32(1);
+      const info = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 5, n)));
+      const bitmap = await createImageBitmap(new Blob([data.slice(5 + n)], { type: "image/png" }));
+      try {
+        if (!wantModel || info.panel !== activeScreen) return;
+        if (!projection) {
+          end();
+          document.body.classList.add("model");
+          problem.textContent = "";
+          clearTimeout(modelTimeout);
+        }
+        hardware = info.hardware ?? [];
+        projection = info.pieces;
+        modelBitmap?.close();
+        modelBitmap = bitmap;
+        fit();
+        count++;
+      } finally {
+        if (modelBitmap !== bitmap) bitmap.close();
+      }
+    } catch {
+      failedModel();
+    } finally {
+      decodingModel = false;
+      const next = pendingModel;
+      pendingModel = undefined;
+      if (next && wantModel) void renderModel(next);
+    }
+  }
+  function save(blob, name) {
+    if (!blob) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Devices-" + Date.now() + name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  document.querySelector("#shot").onclick = () => canvas.toBlob((blob) => save(blob, ".png"));
+  const recordButton = document.querySelector("#record");
+  let recorder;
+  recordButton.onclick = () => {
+    if (recorder) {
+      recorder.stop();
+      return;
+    }
+    const chunks = [];
+    try {
+      recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: "video/webm" });
+      const current = recorder;
+      current.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      current.onstop = () => {
+        current.stream.getTracks().forEach((track) => track.stop());
+        save(new Blob(chunks, { type: current.mimeType }), ".webm");
+        recorder = null;
+        recordButton.setAttribute("aria-pressed", "false");
+        recordButton.title = "Record video";
+      };
+      current.start(1000);
+      recordButton.setAttribute("aria-pressed", "true");
+      recordButton.title = "Stop and save video";
+    } catch {
+      recorder = null;
+      problem.textContent = "Recording unavailable";
+    }
+  };
+
+  // Indigo edges refer to the unrotated digitizer, even on the projected Duo.
+  function homeEdge([x, y], orientation) {
+    const distance = [1 - y, 1 - x, y, x][orientation];
+    return distance <= 0.035 ? [3, 4, 2, 1][orientation] : 0;
+  }
+  let pointer, point, holdTimer, edge;
+  function drag() {
+    clearInterval(holdTimer);
+    if (!edge) return send("move", ...point);
+    // SpringBoard coalesces identical positions and otherwise keeps the last
+    // flick velocity. Ease the final 1% into the cursor while it is stationary.
+    const axis = edge === 1 || edge === 4 ? 0 : 1;
+    const sign = edge === 3 || edge === 4 ? 1 : -1;
+    const distance = sign > 0 ? 1 - point[axis] : point[axis];
+    if (distance < 0.1) return send("move", ...point);
+    let remaining = 13;
+    function sample() {
+      const current = point.slice();
+      current[axis] += sign * remaining * 0.0008;
+      send("move", ...current);
+      if (remaining-- === 0) clearInterval(holdTimer);
+    }
+    sample();
+    holdTimer = setInterval(sample, 32);
+  }
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0 || pointer != null) return;
+    if (projection) {
+      const r = canvas.getBoundingClientRect();
+      const distances = hardware
+        .slice(0, 3)
+        .map((p) => Math.hypot(e.clientX - r.left - p.x * r.width, e.clientY - r.top - p.y * r.height));
+      const closest = Math.min(...distances);
+      if (closest < 9 && !at(e)) {
+        send("button", ["quieter", "louder", "lock"][distances.indexOf(closest)]);
+        return;
+      }
+    }
+    if (!at(e)) return;
+    canvas.focus();
+    canvas.setPointerCapture(e.pointerId);
+    pointer = e.pointerId;
+    point = at(e);
+    edge = homeEdge(point, rotation[activeScreen] ?? turns);
+    send("begin", ...point, edge);
+  };
+  canvas.onpointermove = (e) => {
+    if (pointer === e.pointerId) {
+      point = at(e) ?? point;
+      drag();
+    }
+  };
+  function end() {
+    if (pointer != null) {
+      clearInterval(holdTimer);
+      send("end", ...point);
+      pointer = null;
+    }
+  }
+  canvas.onpointerup = (e) => {
+    if (pointer === e.pointerId) {
+      point = at(e) ?? point;
+      end();
+    }
+  };
+  canvas.onlostpointercapture = canvas.onpointercancel = end;
+  window.addEventListener("blur", end);
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    if (!at(e)) return;
+    const scale = [1, 16, canvas.clientHeight][e.deltaMode] || 1;
+    send(
+      "wheel",
+      ...at(e),
+      ...unrotate((e.deltaX * scale) / canvas.clientWidth, (e.deltaY * scale) / canvas.clientHeight, 0),
+    );
+  };
+  const codes = {
+    Enter: 40,
+    Escape: 41,
+    Backspace: 42,
+    Tab: 43,
+    Space: 44,
+    Minus: 45,
+    Equal: 46,
+    BracketLeft: 47,
+    BracketRight: 48,
+    Backslash: 49,
+    Semicolon: 51,
+    Quote: 52,
+    Backquote: 53,
+    Comma: 54,
+    Period: 55,
+    Slash: 56,
+    Delete: 76,
+    ArrowRight: 79,
+    ArrowLeft: 80,
+    ArrowDown: 81,
+    ArrowUp: 82,
+    ControlLeft: 224,
+    ShiftLeft: 225,
+    AltLeft: 226,
+    MetaLeft: 227,
+    ControlRight: 228,
+    ShiftRight: 229,
+    AltRight: 230,
+    MetaRight: 231,
+  };
+  for (let i = 0; i < 26; i++) codes["Key" + String.fromCharCode(65 + i)] = 4 + i;
+  for (let i = 0; i < 10; i++) codes["Digit" + ((i + 1) % 10)] = 30 + i;
+  const held = new Set();
+  canvas.onkeydown = (e) => {
+    if (e.metaKey && e.shiftKey && e.code === "KeyH") {
+      e.preventDefault();
+      send("home");
+      return;
+    }
+    const k = codes[e.code];
+    if (!k || e.metaKey) return;
+    e.preventDefault();
+    if (!held.has(k)) {
+      held.add(k);
+      send("down", k);
+    }
+  };
+  canvas.onkeyup = (e) => {
+    const k = codes[e.code];
+    if (held.delete(k)) send("up", k);
+  };
+  canvas.onblur = () => {
+    end();
+    for (const k of held) send("up", k);
+    held.clear();
+  };
+</script>

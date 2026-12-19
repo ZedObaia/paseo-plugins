@@ -252,3 +252,23 @@ export const screenshotRpc = defineRpc({
   input: z.object({ deviceId }),
   output: z.object({ path: z.string(), png: z.string() }),
 });
+
+const liveTarget = z.object({
+  deviceId: z.string().regex(/^ios:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i),
+  workspaceId: z.string().min(1),
+});
+export const directRpc = defineRpc({
+  name: "devices.direct",
+  input: liveTarget,
+  output: z.object({ url: z.string(), probe: z.string() }),
+});
+export const directStateRpc = defineRpc({
+  name: "devices.directstate",
+  input: liveTarget,
+  output: z.object({ blocked: z.boolean(), wide: z.boolean() }),
+});
+export const repairRpc = defineRpc({
+  name: "devices.repair",
+  input: liveTarget.extend({ closeApps: z.literal(true) }),
+  output: z.object({ blocked: z.boolean() }),
+});
