@@ -7,6 +7,7 @@ import { agentSettings, inputRpc, screenshotRpc, type Assignment, type Device } 
 import { splitDevices } from "../shared/select";
 import { canDuplicate, canTurnOff, canTurnOn, onFirst, useAction, useDeviceRpcs, useDevices } from "./data";
 import { DeviceSettings } from "./controls";
+import { DirectScreen } from "./direct";
 import { LiveScreen } from "./live";
 import { copyScreenshot } from "./screenshot";
 import { AGENT_TOOLS } from "./settings";
@@ -17,6 +18,7 @@ type Workspace = { workspaceId: string; workspaceName: string; directory: string
 export function DevicePanel({ theme, layout, host, workspaceId }: PluginWorkspacePanelProps) {
   const ws = useWorkspace(workspaceId, (w) => ({ name: w.title ?? w.name, directory: w.directory }));
   const devices = useDevices(host.id);
+  const [more, setMore] = useState(false);
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   // which way each device's last picture faced; a device not seen yet counts as portrait
@@ -65,35 +67,39 @@ export function DevicePanel({ theme, layout, host, workspaceId }: PluginWorkspac
     <View style={{ flex: 1, backgroundColor: c.surface0, padding: layout.compact ? 8 : 12, gap: 8 }}>
       {device ? (
         <>
-          {mine.length > 1 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {mine.map((d) => (
-                <Button
-                  key={d.id}
-                  theme={theme}
-                  // two of one model: the iOS version tells them apart
-                  label={
-                    d.detail && mine.some((o) => o !== d && o.name === d.name)
-                      ? `${d.name} · ${d.detail}`
-                      : d.name
-                  }
-                  primary={d.id === device.id}
-                  onPress={() => setSelected(d.id)}
-                />
-              ))}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {mine.map((d) => (
+              <Button
+                key={d.id}
+                theme={theme}
+                // two of one model: the iOS version tells them apart
+                label={
+                  d.detail && mine.some((o) => o !== d && o.name === d.name)
+                    ? `${d.name} · ${d.detail}`
+                    : d.name
+                }
+                primary={d.id === device.id}
+                onPress={() => setSelected(d.id)}
+              />
+            ))}
+            <IconButton theme={theme} icon="Plus" label="Add device" onPress={() => setPicking(true)} />
+            {mine.length > 1 ? (
               <IconButton
                 theme={theme}
                 icon={tiled ? "Square" : "LayoutGrid"}
                 label={tiled ? "Show one device" : "Show every device side by side"}
                 onPress={() => setGrid(!tiled)}
               />
-            </View>
-          ) : null}
+            ) : null}
+          </View>
           <Toolbar
             theme={theme}
             hostId={host.id}
             device={device}
             workspace={workspace}
+            more={more}
+            setMore={setMore}
+            onRotated={() => onShape(device.id)(!landscape)}
             landscape={landscape}
             onAdd={() => setPicking(true)}
           />
@@ -141,7 +147,19 @@ export function DevicePanel({ theme, layout, host, workspaceId }: PluginWorkspac
           ) : device.state === "booted" ? (
             // keyed: a new device starts with an empty picture, not taps on the old one's
             <>
-              <LiveScreen key={device.id} theme={theme} deviceId={device.id} onShape={onShape(device.id)} />
+              {Platform.OS === "web" && device.platform === "ios" ? (
+                <DirectScreen
+                  key={workspaceId + device.id}
+                  more={more}
+                  theme={theme}
+                  workspaceId={workspaceId}
+                  landscape={landscape}
+                  deviceId={device.id}
+                  onShape={onShape(device.id)}
+                />
+              ) : (
+                <LiveScreen key={device.id} theme={theme} deviceId={device.id} onShape={onShape(device.id)} />
+              )}
               {layout.compact && Platform.OS !== "web" ? (
                 <Text style={{ color: c.foregroundMuted, fontSize: 12, textAlign: "center" }}>
                   Swipe sideways with two fingers: one finger moves Paseo's panels.
@@ -248,6 +266,9 @@ function Toolbar({
   device,
   workspace,
   landscape,
+  more,
+  setMore,
+  onRotated,
   onAdd,
 }: {
   theme: PluginTheme;
@@ -256,6 +277,9 @@ function Toolbar({
   workspace: Workspace;
   // from the last picture, so it is right after a remount too
   landscape: boolean;
+  more: boolean;
+  setMore(value: boolean): void;
+  onRotated(): void;
   onAdd(): void;
 }) {
   const { power, assign } = useDeviceRpcs();
@@ -264,7 +288,6 @@ function Toolbar({
   const { busy, perform } = useAction(hostId);
   const [typing, setTyping] = useState(false);
   const [tuning, setTuning] = useState(false);
-  const [more, setMore] = useState(false);
   const [text, setText] = useState("");
   const c = theme.colors;
   const on = device.state === "booted";
@@ -279,7 +302,10 @@ function Toolbar({
         input({
           deviceId: device.id,
           input: { kind: "rotate", orientation: landscape ? "portrait" : "landscape" },
-        }).then(() => ({ message: "" })),
+        }).then(() => {
+          if (device.platform === "ios") onRotated();
+          return { message: "" };
+        }),
       true,
     );
   async function sendText() {

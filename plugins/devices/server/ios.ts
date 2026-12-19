@@ -154,6 +154,7 @@ interface Session {
   failures: number;
   stream?: http.ClientRequest;
   ws?: Promise<WebSocketType>;
+  homePress?: Promise<void>;
 }
 
 const sessions = new Map<string, Promise<Session>>();
@@ -307,8 +308,8 @@ const send = (ws: WebSocketType, tag: number, message: object) =>
   ws.send(Buffer.concat([Buffer.from([tag]), Buffer.from(JSON.stringify(message))]));
 
 // touches are in 0..1 of the portrait screen
-const touch = (ws: WebSocketType, type: "begin" | "move" | "end", x: number, y: number) =>
-  send(ws, TOUCH, { type, x, y });
+const touch = (ws: WebSocketType, type: "begin" | "move" | "end", x: number, y: number, edge = 0) =>
+  send(ws, TOUCH, { type, x, y, edge });
 
 export async function iosTap(udid: string, x: number, y: number, holdMs: number): Promise<void> {
   const at = onScreen(udid, { x, y });
@@ -330,14 +331,24 @@ export async function iosSwipe(
   const to = onScreen(udid, end);
   await withSession(udid, async (s) => {
     const ws = await socket(s);
-    const steps = Math.max(2, Math.round(durationMs / 16));
-    touch(ws, "begin", from.x, from.y);
+    // RPC swipes arrive on release. Reserve the tail of a long upward
+    // edge gesture for the pause that distinguishes App Switcher from Home.
+    const edge = start.y >= 0.965 && end.y < start.y ? (landscape.has(udid) ? 4 : 3) : 0;
+    const hold = edge && durationMs >= 450 && start.y - end.y > 0.15 ? 200 : 0;
+    const steps = Math.max(2, Math.round((durationMs - hold) / 16));
+    touch(ws, "begin", from.x, from.y, edge);
+    const move = (progress: number) =>
+      touch(ws, "move", from.x + (to.x - from.x) * progress, from.y + (to.y - from.y) * progress, edge);
     for (let i = 1; i < steps; i++) {
       await sleep(16);
-      touch(ws, "move", from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+      move((i / steps) * (hold ? 0.98 : 1));
     }
     await sleep(16);
-    touch(ws, "end", to.x, to.y);
+    for (let t = 0; t < hold; t += 25) {
+      move(0.98 + (0.02 * t) / hold);
+      await sleep(25);
+    }
+    touch(ws, "end", to.x, to.y, edge);
   });
 }
 
@@ -376,7 +387,18 @@ export async function iosKey(udid: string, key: Key): Promise<void> {
 
 export async function iosButton(udid: string, button: string): Promise<void> {
   if (button !== "home" && button !== "lock") throw new Error(`iOS simulators have no ${button} button`);
-  await withSession(udid, async (s) => send(await socket(s), BUTTON, { button }));
+  await withSession(udid, async (s) => {
+    const ws = await socket(s);
+    if (button !== "home") return send(ws, BUTTON, { button });
+    // Serialize the two clicks even if both waited for the same cold socket.
+    const press = async () => {
+      send(ws, BUTTON, { page: 12, usage: 64, phase: "down" });
+      await sleep(55);
+      send(ws, BUTTON, { page: 12, usage: 64, phase: "up" });
+      await sleep(45);
+    };
+    return (s.homePress = (s.homePress ?? Promise.resolve()).then(press, press));
+  });
 }
 
 export async function iosRotate(udid: string, orientation: "portrait" | "landscape"): Promise<void> {
@@ -387,4 +409,8 @@ export async function iosRotate(udid: string, orientation: "portrait" | "landsca
   );
   if (orientation === "landscape") landscape.add(udid);
   else landscape.delete(udid);
+}
+
+export function isLandscape(udid: string) {
+  return landscape.has(udid);
 }

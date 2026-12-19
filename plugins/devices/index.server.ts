@@ -1,3 +1,4 @@
+import { registerDirect } from "./server/direct";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
@@ -236,6 +237,7 @@ export default function contribute(server: PluginServerContext) {
     await ready;
     await syncAgentConfigs().catch((error) => console.error("syncing agent-device configs:", error));
   });
+  const stopDirect = registerDirect(server, ready);
   const stopReaper = ios.startIdleReaper();
   injectDeviceTools(server, ready);
 
@@ -454,6 +456,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   return () => {
+    stopDirect();
     stopSettings();
     stopReaper();
     stopPicker();
